@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Invoice Calculator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:16px;background:#f2f2f7;color:#111;-webkit-text-size-adjust:100%;}
+.screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem;}
+.login-card{background:#fff;border-radius:16px;padding:2rem;width:100%;max-width:340px;box-shadow:0 2px 16px rgba(0,0,0,0.08);}
+.login-card h2{font-size:20px;font-weight:600;margin-bottom:0.5rem;text-align:center;}
+.login-card p{font-size:14px;color:#666;text-align:center;margin-bottom:1.5rem;}
+.wrap{max-width:520px;margin:0 auto;padding:1rem;}
+h2{font-size:20px;font-weight:600;margin-bottom:1.25rem;}
+.card{background:#fff;border-radius:14px;padding:1.25rem;margin-bottom:1rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+label{font-size:13px;color:#666;display:block;margin-bottom:6px;margin-top:14px;}
+label:first-child{margin-top:0;}
+select,input[type="date"],input[type="time"],input[type="password"]{width:100%;font-size:16px;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fff;color:#111;display:block;-webkit-appearance:none;appearance:none;outline:none;}
+select:focus,input:focus{border-color:#1a73e8;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.case-block{border-top:1px solid #f0f0f0;padding-top:1rem;margin-top:1rem;}
+.case-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;}
+.case-title{font-size:14px;font-weight:600;}
+.rem-btn{font-size:13px;color:#e53935;background:none;border:none;padding:6px 10px;cursor:pointer;border-radius:6px;}
+.dur{font-size:12px;color:#999;margin-top:6px;min-height:16px;}
+.btn{width:100%;padding:14px;font-size:16px;font-weight:600;border:none;border-radius:12px;cursor:pointer;margin-top:0.75rem;display:block;-webkit-tap-highlight-color:transparent;transition:opacity 0.15s;}
+.btn:active{opacity:0.8;}
+.btn-add{background:#f0f0f0;color:#333;font-size:15px;font-weight:500;margin-top:1rem;}
+.btn-calc{background:#1a73e8;color:#fff;}
+.btn-send{background:#34a853;color:#fff;}
+.btn-login{background:#1a73e8;color:#fff;margin-top:1rem;}
+.btn:disabled{opacity:0.4;}
+.results{background:#f8f8f8;border-radius:12px;padding:1.25rem;margin-top:1rem;}
+.res-loc{font-size:13px;font-weight:600;color:#666;margin-bottom:0.75rem;}
+.res-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:14px;}
+.res-row:last-of-type{border-bottom:none;}
+.res-lbl{color:#666;}
+.res-val{font-weight:600;}
+.grand{display:flex;justify-content:space-between;align-items:baseline;margin-top:1rem;padding-top:1rem;border-top:2px solid #e0e0e0;}
+.grand-lbl{font-size:15px;font-weight:600;}
+.grand-val{font-size:26px;font-weight:700;color:#1a73e8;}
+.status{font-size:13px;text-align:center;margin-top:0.75rem;min-height:18px;padding:4px;}
+.ok{color:#34a853;font-weight:500;}
+.err{color:#e53935;font-weight:500;}
+.hide{display:none;}
+.pw-err{color:#e53935;font-size:13px;text-align:center;margin-top:0.5rem;min-height:18px;}
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="screen">
+  <div class="login-card">
+    <h2>Invoice Calculator</h2>
+    <p>Enter your password to continue</p>
+    <label>Password</label>
+    <input type="password" id="pwInput" placeholder="Enter password">
+    <div class="pw-err" id="pwErr"></div>
+    <button class="btn btn-login" id="loginBtn">Continue</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="appScreen" class="hide">
+  <div class="wrap">
+    <h2>Invoice Calculator</h2>
+    <div class="card">
+      <label>Date worked</label>
+      <input type="date" id="iDate">
+      <label>Location</label>
+      <select id="iLoc">
+        <option value="">— Select location —</option>
+        <option value="ocaps">OCAPS</option>
+        <option value="frankel">Frankel</option>
+        <option value="diamantis">Diamantis</option>
+        <option value="hernia">Hernia Center</option>
+        <option value="mercy">Mercy</option>
+      </select>
+      <div id="caseArea"></div>
+      <button class="btn btn-add hide" id="btnAdd">+ Add another case</button>
+    </div>
+    <button class="btn btn-calc hide" id="btnCalc">Calculate</button>
+    <div id="resWrap" class="hide">
+      <div class="results" id="resInner"></div>
+      <button class="btn btn-send" id="btnSend">Send to Google Sheets</button>
+      <div class="status" id="statusMsg"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var PASSWORD = 'Alison123!';
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyHDjhgJIjk3g9-eo-_fohrjjHMDVEOjuC5MEga3fDh1XDP7D5Quxrrx3IppPW0XeyKEQ/exec';
+
+var RATES = {
+  ocaps:{name:'OCAPS',calc:function(m){
+    if(m<=0)return 0;var t=390;if(m<=60)return t;
+    var r=m-60,b=[{u:60,r:300},{u:60,r:250},{u:60,r:255},{u:60,r:265},{u:60,r:260},{u:540,r:270}];
+    for(var i=0;i<b.length;i++){if(r<=0)break;var c=Math.min(r,b[i].u);t+=Math.ceil(c/15)*(b[i].r/4);r-=c;}
+    return t;}},
+  frankel:{name:'Frankel',calc:function(m){
+    if(m<=0)return 0;var t=350;if(m<=60)return t;
+    return t+Math.ceil((m-60)/15)*(270/4);}},
+  diamantis:{name:'Diamantis',calc:function(m){
+    if(m<=0)return 0;if(m<=240)return 1000;
+    return 1000+Math.ceil((m-240)/15)*(250/4);}},
+  hernia:{name:'Hernia Center',calc:function(m){
+    if(m<=0)return 0;if(m<=240)return 1080;
+    return 1080+Math.ceil((m-240)/15)*(270/4);}},
+  mercy:{name:'Mercy',calc:function(m){
+    if(m<=0)return 0;if(m<=360)return 1200;
+    return 1200+Math.ceil((m-360)/15)*(200/4);}}
+};
+
+var caseCount=0, lastResults=null;
+function $(id){return document.getElementById(id);}
+
+// LOGIN
+function tryLogin(){
+  if($('pwInput').value===PASSWORD){
+    $('loginScreen').classList.add('hide');
+    $('appScreen').classList.remove('hide');
+    // Set today's date by default
+    var today=new Date();
+    var dd=String(today.getDate()).padStart(2,'0');
+    var mm=String(today.getMonth()+1).padStart(2,'0');
+    $('iDate').value=today.getFullYear()+'-'+mm+'-'+dd;
+  } else {
+    $('pwErr').textContent='Incorrect password. Please try again.';
+    $('pwInput').value='';
+  }
+}
+
+// LOCATION CHANGE
+function locChanged(){
+  var v=$('iLoc').value;
+  $('caseArea').innerHTML='';
+  caseCount=0;lastResults=null;
+  $('resWrap').classList.add('hide');
+  $('statusMsg').textContent='';
+  if(v){
+    addCase();
+    $('btnAdd').classList.remove('hide');
+    $('btnCalc').classList.remove('hide');
+  } else {
+    $('btnAdd').classList.add('hide');
+    $('btnCalc').classList.add('hide');
+  }
+}
+
+// ADD CASE
+function addCase(){
+  if(caseCount>=4)return;
+  caseCount++;
+  var id=caseCount;
+  var d=document.createElement('div');
+  d.className='case-block';d.id='case'+id;
+  var rem=id>1?'<button class="rem-btn" id="rem'+id+'">Remove</button>':'';
+  d.innerHTML='<div class="case-header"><span class="case-title">Case '+id+'</span>'+rem+'</div>'
+    +'<div class="row2">'
+    +'<div><label>Start time</label><input type="time" id="s'+id+'"></div>'
+    +'<div><label>End time</label><input type="time" id="e'+id+'"></div>'
+    +'</div>'
+    +'<div class="dur" id="dur'+id+'"></div>';
+  $('caseArea').appendChild(d);
+  if(id>1){
+    var rb=$('rem'+id);
+    (function(cid){
+      rb.addEventListener('click',function(){removeCase(cid);});
+      rb.addEventListener('touchend',function(e){e.preventDefault();removeCase(cid);});
+    })(id);
+  }
+  (function(cid){
+    $('s'+cid).addEventListener('change',function(){calcDur(cid);});
+    $('e'+cid).addEventListener('change',function(){calcDur(cid);});
+  })(id);
+  if(caseCount>=4)$('btnAdd').classList.add('hide');
+}
+
+function removeCase(id){
+  var el=$('case'+id);if(el)el.parentNode.removeChild(el);
+  caseCount--;
+  $('btnAdd').classList.remove('hide');
+  $('resWrap').classList.add('hide');
+  lastResults=null;
+}
+
+function toMins(t){var p=t.split(':');return parseInt(p[0])*60+parseInt(p[1]);}
+
+function calcDur(id){
+  var s=$('s'+id).value,e=$('e'+id).value,note=$('dur'+id);
+  if(s&&e){var m=toMins(e)-toMins(s);note.textContent=m>0?'Duration: '+Math.floor(m/60)+'h '+(m%60)+'m':'End must be after start';}
+}
+
+function calculate(){
+  var loc=$('iLoc').value,date=$('iDate').value;
+  if(!loc)return;
+  if(!date){alert('Please select a date.');return;}
+  var rate=RATES[loc],rows=[],html='',grand=0;
+  for(var i=1;i<=4;i++){
+    if(!$('case'+i))continue;
+    var s=$('s'+i).value,e=$('e'+i).value;
+    if(!s||!e)continue;
+    var mins=toMins(e)-toMins(s);if(mins<=0)continue;
+    var bm=Math.min(mins,900),cost=rate.calc(bm);
+    grand+=cost;
+    var h=Math.floor(bm/60),m=bm%60;
+    rows.push({date:date,location:rate.name,case:'Case '+i,start:s,end:e,duration:bm,amount:cost.toFixed(2)});
+    html+='<div class="res-row"><span class="res-lbl">Case '+i+' <span style="font-size:11px;color:#bbb">'+h+'h '+m+'m</span></span><span class="res-val">$'+cost.toFixed(2)+'</span></div>';
+  }
+  if(!rows.length){alert('Please enter valid times for at least one case.');return;}
+  lastResults=rows;
+  var df=new Date(date+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  $('resInner').innerHTML='<div class="res-loc">'+rate.name+' · '+df+'</div>'+html+'<div class="grand"><span class="grand-lbl">Total</span><span class="grand-val">$'+grand.toFixed(2)+'</span></div>';
+  $('resWrap').classList.remove('hide');
+  $('statusMsg').textContent='';
+  $('btnSend').disabled=false;
+  $('btnSend').textContent='Send to Google Sheets';
+}
+
+function sendSheets(){
+  if(!lastResults)return;
+  var btn=$('btnSend'),msg=$('statusMsg');
+  btn.disabled=true;btn.textContent='Sending...';
+  msg.textContent='';msg.className='status';
+  fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({rows:lastResults})})
+  .then(function(){msg.textContent='Saved to Google Sheets!';msg.className='status ok';btn.textContent='Sent!';})
+  .catch(function(){msg.textContent='Error sending. Please try again.';msg.className='status err';btn.disabled=false;btn.textContent='Send to Google Sheets';});
+}
+
+// BIND ALL EVENTS ON LOAD
+window.addEventListener('load',function(){
+  $('loginBtn').addEventListener('click',tryLogin);
+  $('loginBtn').addEventListener('touchend',function(e){e.preventDefault();tryLogin();});
+  $('pwInput').addEventListener('keydown',function(e){if(e.key==='Enter')tryLogin();});
+
+  var loc=$('iLoc');
+  loc.addEventListener('change',locChanged);
+  loc.addEventListener('input',locChanged);
+
+  $('btnAdd').addEventListener('click',addCase);
+  $('btnAdd').addEventListener('touchend',function(e){e.preventDefault();addCase();});
+  $('btnCalc').addEventListener('click',calculate);
+  $('btnCalc').addEventListener('touchend',function(e){e.preventDefault();calculate();});
+  $('btnSend').addEventListener('click',sendSheets);
+  $('btnSend').addEventListener('touchend',function(e){e.preventDefault();sendSheets();});
+});
+</script>
+</body>
+</html>
